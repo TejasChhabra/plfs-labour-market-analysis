@@ -1,0 +1,35 @@
+\begin{table}[htbp]\centering
+\def\sym#1{\ifmmode^{#1}\else\(^{#1}\)\fi}
+\caption{Impact of the Treatment on the Gender Gap in Daily Wages}
+\begin{tabular}{l*{1}{c}}
+\hline\hline
+                &\multicolumn{1}{c}{(1)}\\
+                &\multicolumn{1}{c}{Log(Daily Wages)}\\
+\hline
+Female          &   -0.403\sym{***}\\
+                &  (0.036)         \\
+[1em]
+Post            &    0.000         \\
+                &      (.)         \\
+[1em]
+Female $\times$ Post&   -0.015         \\
+                &  (0.028)         \\
+[1em]
+Age             &    0.030\sym{***}\\
+                &  (0.003)         \\
+[1em]
+Age Square      &   -0.000\sym{***}\\
+                &  (0.000)         \\
+\hline
+Observations    &    34964         \\
+R-squared       &    0.480         \\
+Mean dep. var.  &    5.929         \\
+District FE     &        Y         \\
+Occupation FE   &        Y         \\
+Month FE        &        Y         \\
+Education Dummies&        Y         \\
+\hline\hline
+\multicolumn{2}{l}{\footnotesize Standard errors in parentheses. \sym{*} \(p<0.1\), \sym{**} \(p<0.05\), \sym{***} \(p<0.01\).}\\
+\multicolumn{2}{l}{\footnotesize Clustered at the district level.}\\
+\end{tabular}
+\end{table}

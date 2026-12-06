@@ -1,0 +1,1204 @@
+-------------------------------------------------------------------------------------------------------------
+      name:  <unnamed>
+       log:  D:\plfs-labour-market-analysis\2. Code Files/plfs_analysis.log
+  log type:  text
+ opened on:  12 Apr 2026, 07:49:29
+
+. 
+. 
+. *** Opening up the Datasets 
+. 
+. use "$raw/level01_FV", clear 
+
+. 
+. 
+. **# Multiplier Section #** 
+. 
+. *** Working on the Weights/Multiplier Values and because we are consistently taking yearly estimates
+. gen final_weight = multiplier/400 
+
+. 
+. *** Correcting for the combination of the sub-samples 
+. replace final_weight = final_weight/2 if nss != nsc 
+(102,087 real changes made)
+
+. la var final_weight "Final Weights"
+
+. 
+. **** Checking for any missing values 
+. count if missing(final_weight) // just checking for missing values 
+  0
+
+. 
+. 
+. 
+. /************************************************
+> Question (i) 
+> ***********************************************/
+. 
+. count if missing(household_cons_expenditure_month) // Just checking for missing values 
+  0
+
+. 
+. preserve 
+
+. 
+. collapse (mean) household_cons_expenditure_month [pw=final_weight], by(state)
+
+. 
+. * Saving this temporarily
+. tempfile statedata
+
+. save `statedata'
+file C:\Users\User\AppData\Local\Temp\ST_e60_000002.tmp saved as .dta format
+
+. 
+. ** Computing India Average for Reference 
+. restore
+
+. preserve
+
+. 
+. collapse (mean) household_cons_expenditure_month [pw=final_weight]
+
+. gen state_name = "INDIA"
+
+. 
+. tempfile indiadata
+
+. save `indiadata'
+file C:\Users\User\AppData\Local\Temp\ST_e60_000004.tmp saved as .dta format
+
+. 
+. 
+. use `statedata', clear
+
+. 
+. * Decoding State to create a string variable for the append
+. capture confirm numeric variable state
+
+. if !_rc {
+.     decode state, gen(state_name)
+. }
+
+. 
+. append using `indiadata'
+
+.         
+. ** Creating a variable to add India with another color in the graph 
+. gen mpce_up = household_cons_expenditure_month if state_name == "INDIA"
+(36 missing values generated)
+
+. gen mpce_rest = household_cons_expenditure_month if state_name != "INDIA"
+(1 missing value generated)
+
+.         
+. gen order = household_cons_expenditure_month
+
+. gsort -order
+
+. 
+. graph bar mpce_rest mpce_up, ///
+>     over(state_name, sort(order) descending label(angle(45) labsize(tiny))) ///
+>     stack ///
+>     title("Average MPCE by State & UT (PLFS 2017)") ///
+>     ytitle("MPCE") ///
+>     bar(1, color(navy)) ///
+>     bar(2, color(cranberry)) ///
+>     legend(off)
+
+. 
+. graph export "$figures/State_UT_mpce.png", replace
+file 5. Latex/Figures/State_UT_mpce.png saved as PNG format
+
+. 
+. restore
+
+. 
+. 
+. /// Doing the same graph without the Union Territories
+> 
+. preserve 
+
+. 
+. collapse (mean) household_cons_expenditure_month [pw=final_weight], by(state)
+
+. 
+. * Saving this temporarily
+. tempfile statedata
+
+. save `statedata'
+file C:\Users\User\AppData\Local\Temp\ST_e60_000006.tmp saved as .dta format
+
+. 
+. ** Computing India Average for Reference 
+. restore
+
+. preserve
+
+. 
+. collapse (mean) household_cons_expenditure_month [pw=final_weight]
+
+. gen state_name = "INDIA"
+
+. 
+. tempfile indiadata
+
+. save `indiadata'
+file C:\Users\User\AppData\Local\Temp\ST_e60_000008.tmp saved as .dta format
+
+. 
+. 
+. use `statedata', clear
+
+. 
+. * Decoding State to create a string variable for the append
+. capture confirm numeric variable state
+
+. if !_rc {
+.     decode state, gen(state_name)
+. }
+
+. 
+. append using `indiadata'
+
+. 
+. ** Dropping the Union Territories
+. drop if inlist(state_name, "CHANDIGARH", "DELHI", "DAMAN & DIU", "DADRA & NAGAR HAVELI", "LAKSHADWEEP", "PO
+> NDICHERRY", "ANDAMAN & NICOBAR ISLANDS")
+(7 observations deleted)
+
+. 
+.         
+. ** Creating a variable to add India with another color in the graph 
+. gen mpce_up = household_cons_expenditure_month if state_name == "INDIA"
+(29 missing values generated)
+
+. gen mpce_rest = household_cons_expenditure_month if state_name != "INDIA"
+(1 missing value generated)
+
+.         
+. gen order = household_cons_expenditure_month
+
+. gsort -order
+
+. 
+. graph bar mpce_rest mpce_up, ///
+>     over(state_name, sort(order) descending label(angle(45) labsize(tiny))) ///
+>     stack ///
+>     title("Average MPCE by State (PLFS 2017)") ///
+>     ytitle("MPCE") ///
+>     bar(1, color(navy)) ///
+>     bar(2, color(cranberry)) ///
+>     legend(off)
+
+. 
+. graph export "$figures/State_mpce.png", replace
+file 5. Latex/Figures/State_mpce.png saved as PNG format
+
+. 
+. restore
+
+. 
+. 
+. 
+. /************************************************
+> Question (ii) 
+> ***********************************************/
+. 
+. * Creating a decile variable 
+. xtile decile = household_cons_expenditure_month [pw=final_weight], nq(10)
+
+. 
+. * Generating the decile values 
+. _pctile household_cons_expenditure_month [pw=final_weight], p(10(10)90)
+
+. return list
+
+scalars:
+                 r(r1) =  3000
+                 r(r2) =  4000
+                 r(r3) =  5000
+                 r(r4) =  5500
+                 r(r5) =  6000
+                 r(r6) =  7500
+                 r(r7) =  9000
+                 r(r8) =  10500
+                 r(r9) =  15000
+
+. 
+. ** Generating and storing cut-offs into a matrix 
+. matrix C = (r(r1), r(r2), r(r3), r(r4), r(r5), r(r6), r(r7), r(r8), r(r9))'
+
+. matrix colnames C = Cutoff
+
+. 
+. ** Creating a dataframe to make a table 
+. preserve
+
+. clear
+
+. svmat C, names(col)
+number of observations will be reset to 9
+Press any key to continue, or Break to abort
+Number of observations (_N) was 0, now 9.
+
+. 
+. gen decile = _n
+
+. label variable decile "Decile"
+
+. label variable Cutoff "MPCE Cut-off"
+
+. 
+. listtex decile Cutoff using "$tables/Decile_cutoffs.tex", replace ///
+>     rstyle(tabular) ///
+>     head("\begin{table}[htbp]\centering" ///
+>          "\caption{Decile Cut-offs of MPCE (PLFS 2017)}" ///
+>          "\begin{tabular}{cc}" ///
+>          "\toprule" ///
+>          "Decile & MPCE Cut-off \\" ///
+>          "\midrule") ///
+>     foot("\bottomrule" ///
+>          "\end{tabular}" ///
+>          "\end{table}")
+
+. 
+. restore
+
+. 
+. save "$clean/PLFS_Household_Data", replace 
+file 4. Clean Data/PLFS_Household_Data.dta saved
+
+. 
+. 
+. 
+. /************************************************
+> Question (iii) 
+> ***********************************************/
+. 
+. *** Opening the Individual level dataset 
+. use "$raw/level02_FV", clear 
+
+. 
+. **# Multiplier Section #** 
+. 
+. *** Working on the Weights/Multiplier Values and because we are consistently taking yearly estimates
+. gen final_weight = multiplier/400 
+
+. 
+. *** Correcting for the combination of the sub-samples 
+. replace final_weight = final_weight/2 if nss != nsc 
+(433,238 real changes made)
+
+. la var final_weight "Final Weights"
+
+. 
+. **** Checking for any missing values 
+. count if missing(final_weight) // just checking for missing values 
+  0
+
+. 
+. ** Keeping observations of respondents who age lies between 15-59 
+. drop if age < 15 | age > 59 
+(144,001 observations deleted)
+
+. 
+. ** Creating a currently_employed dummy 
+. ge currently_employed = (pr_status_code < 52)
+
+. la var currently_employed "Currently Employed"
+
+. 
+. ** Creating the proportion table 
+. preserve 
+
+. 
+. drop if sex == 3 
+(40 observations deleted)
+
+. 
+. collapse (mean) currently_employed [pw = final_weight], by(sex)
+
+. 
+. gen pct = round(currently_employed * 100, 0.01)
+
+. 
+. mkmat pct if sex==1, matrix(Male)
+
+. mkmat pct if sex==2, matrix(Female)
+
+. 
+. matrix M = Male, Female
+
+. 
+. matrix rownames M = "$\%$ Employed"
+
+. matrix colnames M = Male Female
+
+. 
+. esttab matrix(M) using "$tables/employment_by_gender.tex", ///
+>     replace ///
+>     title("Percentage Currently Employed by Gender") ///
+>     b(%9.2f) ///
+>     nomtitles
+(output written to 5. Latex/Tables/employment_by_gender.tex)
+
+. 
+. restore
+
+. 
+. 
+. 
+. ** Creating a stacked bar graph for visual representation
+. 
+. preserve
+
+. drop if sex == 3 
+(40 observations deleted)
+
+. 
+. gen not_currently_employed = (currently_employed == 0)
+
+. 
+. collapse (mean) currently_employed not_currently_employed [pw = final_weight], by(sex)
+
+. 
+. * Converting to percentages
+. gen emp_pct = currently_employed * 100
+
+. gen not_emp_pct = not_currently_employed * 100
+
+.         
+. graph bar emp_pct not_emp_pct, ///
+>     over(sex, label(angle(0))) ///
+>     stack ///
+>     bar(1, color(navy)) ///
+>     bar(2, color(maroon)) ///
+>     legend(label(1 "Employed") label(2 "Not Employed")) ///
+>     title("Employment Composition by Gender") ///
+>     ytitle("Percentage (%)") ///
+>     blabel(bar, position(center) format(%9.1f) color(white))
+
+.         
+. 
+. graph export "$figures/Employment_by_Gender_Stacked.png", replace
+file 5. Latex/Figures/Employment_by_Gender_Stacked.png saved as PNG format
+
+. 
+. restore
+
+. 
+. 
+. ** Showing that a significant difference does exist in the mean values through a regression framework 
+. 
+. ** Creating a male dummy 
+. ge Male = (sex == 1)
+
+. la var Male "Male"
+
+. 
+. ** removing transgenders from this analysis 
+. replace Male =. if sex == 3 
+(40 real changes made, 40 to missing)
+
+. 
+. 
+. 
+. ** Running the regression
+. eststo clear
+
+. 
+. eststo m1: reg currently_employed Male [pweight = final_weight], robust 
+(sum of wgt is 687,979,553.75928)
+
+Linear regression                               Number of obs     =    289,298
+                                                F(1, 289296)      =   38088.77
+                                                Prob > F          =     0.0000
+                                                R-squared         =     0.2817
+                                                Root MSE          =     .42345
+
+------------------------------------------------------------------------------
+             |               Robust
+currently_~d | Coefficient  std. err.      t    P>|t|     [95% conf. interval]
+-------------+----------------------------------------------------------------
+        Male |   .5304148   .0027178   195.16   0.000      .525088    .5357416
+       _cons |   .2132315   .0019058   111.88   0.000     .2094961    .2169668
+------------------------------------------------------------------------------
+
+. 
+. estadd ysumm, mean
+
+added scalars:
+              e(ymean) =  .48086677
+
+. 
+. esttab m1 using "$tables/Regression_Employment_Gender.tex", ///
+>     replace se label b(%9.3f) se(%9.3f) ///
+>     star(* 0.10 ** 0.05 *** 0.01) ///
+>     stats(N r2 depmean, fmt(%9.0f %9.3f %9.3f) labels("Observations" "R-squared" "Mean dep. var.")) ///
+>     title("Employment Rate based on Gender") ///
+>     mtitles("Currently Employed") ///
+>     alignment(c) compress nonotes ///
+>     addnotes("Standard errors in parentheses. \sym{*} \(p<0.1\), \sym{**} \(p<0.05\), \sym{***} \(p<0.01\).
+> ")
+(output written to 5. Latex/Tables/Regression_Employment_Gender.tex)
+
+. 
+. 
+.         
+. /************************************************
+> Question (iv) 
+> ***********************************************/
+. 
+. *** Merging the Datasets 
+. 
+. /* This isn't going to be a perfect match as we have dropped individuals aged below 15 and above 59. 
+> This amounts to dropping 4447 household observations and 144,001 individual observations. 
+> Have cross-checked, the merge isn't dropping any other observations besides individuals not within the work
+> ing age. */
+. 
+. merge m:1 common_id using "$clean/PLFS_Household_Data", force nogen keep(3) 
+(label state already defined)
+(label sector already defined)
+
+    Result                      Number of obs
+    -----------------------------------------
+    Not matched                             0
+    Matched                           289,338  
+    -----------------------------------------
+
+. 
+. 
+. **Continuing with the rest of the analysis now. 
+. 
+. 
+. preserve 
+
+. keep if sex == 2
+(146,815 observations deleted)
+
+. 
+. collapse (mean) emp_rate_female = currently_employed [pweight = final_weight], by(decile)
+
+. gen emp_pct_female = round(emp_rate_female * 100, 0.01)
+
+. 
+. twoway (line emp_pct_female decile, lwidth(medium)) ///
+>        (scatter emp_pct_female decile, msize(small)), ///
+>        xlabel(1(1)10) ///
+>        ylabel(0(10)100, angle(0)) ///
+>        xtitle("MPCE Decile") ///
+>        ytitle("Employment Rate (Females)") ///
+>        title("Female Employment Rate by Consumption Decile") ///
+>        legend(off)
+
+. 
+. graph export "$figures/female_employment_decile.png", replace 
+file 5. Latex/Figures/female_employment_decile.png saved as PNG format
+
+. restore 
+
+. 
+. save "$clean/Combined_Dataset.dta", replace 
+file 4. Clean Data/Combined_Dataset.dta saved
+
+. 
+. 
+. 
+. /************************************************
+> Question (v) 
+> ***********************************************/
+. 
+. ** Checking for missing values that would throw the results of
+. local days 1stday 2ndday 3rdday 4thday 5thday 6thday 7thday
+
+. 
+. foreach d of local days {
+  2.     quietly count if missing(wage_earning_act_1_`d')
+  3.     if r(N) > 0 {
+  4.         di "Act 1 - `d': " r(N)
+  5.     }
+  6. 
+.     quietly count if missing(wage_earning_act_2_`d')
+  7.     if r(N) > 0 {
+  8.         di "Act 2 - `d': " r(N)
+  9.     }
+ 10. }
+
+. 
+. ** No displays suggesting no missing values 
+. 
+. 
+. 
+. preserve
+
+.  
+. **# Salaried Individuals - Daily Wage Rate 
+. 
+. *************Salaried Individuals ***********************
+. 
+. 
+. ** Now creating the wage variables for salaried employees 
+. ** Salaried Employees Wage Variable is not created from the day to day wage status as that is not recorded.
+>  This will drop some weird observations who have day by day wage from salaried work but no overall regular 
+> income. Not considering them.
+. ge salaried_emp_daily_wage = earning_regular_wage_1/30 
+
+. replace salaried_emp_daily_wage =. if  curr_weekly_status != 31
+(248,405 real changes made, 248,405 to missing)
+
+. 
+. 
+. 
+. 
+. **# Casually Employed Individuals - Daily Wage Rate 
+. 
+. ************* Casually Employed Individuals ***********************
+. 
+. ** Wage variable for individuals with casual employment - the data is available on a daily basis so using a
+> n average of the 7 day data 
+. *** For the Casual Employment Wage Indicator - Need to record for activity 1 and 2 as there may be people w
+> ho take on the activity in only 1 act. 
+. local days 1stday 2ndday 3rdday 4thday 5thday 6thday 7thday
+
+. 
+. foreach d of local days {
+  2.     gen total_wage_casual_`d' = 0
+  3.     replace total_wage_casual_`d' = total_wage_casual_`d' + wage_earning_act_1_`d' ///
+>         if inlist(status_code_act_1_`d',41,42,51)
+  4. 
+.     replace total_wage_casual_`d' = total_wage_casual_`d' + wage_earning_act_2_`d' ///
+>         if inlist(status_code_act_2_`d',41,42,51)
+  5. }
+(18,826 real changes made)
+(91 real changes made)
+(18,506 real changes made)
+(111 real changes made)
+(18,342 real changes made)
+(101 real changes made)
+(18,894 real changes made)
+(101 real changes made)
+(20,323 real changes made)
+(103 real changes made)
+(21,841 real changes made)
+(102 real changes made)
+(22,604 real changes made)
+(107 real changes made)
+
+. 
+. 
+. egen total_wage_casual_emp = rowtotal(total_wage_casual_1stday-total_wage_casual_7thday)
+
+. 
+. 
+. 
+. *** Need to conduct a number of days worked in that sector variable 
+. ** Checking if we need a day to day measure. If either act is causal then this dummy takes on a value 1 
+. gen casual_emp_status_day_1 = inlist(status_code_act_1_1stday,41,42,51) | inlist(status_code_act_2_1stday,4
+> 1,42,51) 
+
+. gen casual_emp_status_day_2 = inlist(status_code_act_1_2ndday,41,42,51) | inlist(status_code_act_2_2ndday,4
+> 1,42,51)
+
+. gen casual_emp_status_day_3 = inlist(status_code_act_1_3rdday,41,42,51) | inlist(status_code_act_2_3rdday,4
+> 1,42,51)
+
+. gen casual_emp_status_day_4 = inlist(status_code_act_1_4thday,41,42,51) | inlist(status_code_act_2_4thday,4
+> 1,42,51)
+
+. gen casual_emp_status_day_5 = inlist(status_code_act_1_5thday,41,42,51) | inlist(status_code_act_2_5thday,4
+> 1,42,51)
+
+. gen casual_emp_status_day_6 = inlist(status_code_act_1_6thday,41,42,51) | inlist(status_code_act_2_6thday,4
+> 1,42,51)
+
+. gen casual_emp_status_day_7 = inlist(status_code_act_1_7thday,41,42,51) | inlist(status_code_act_2_7thday,4
+> 1,42,51)
+
+. egen days_casual_emp = rowtotal(casual_emp_status_day_1-casual_emp_status_day_7)
+
+. 
+. ** Final Casual Employment Wages 
+. gen casual_emp_daily_wage = total_wage_casual_emp / days_casual_emp
+(263,636 missing values generated)
+
+. replace casual_emp_daily_wage = . if days_casual_emp == 0
+(0 real changes made)
+
+. 
+. 
+. 
+. 
+. 
+. **# Self Employed Individuals - Daily Wage Rate 
+. 
+. ************* Self Employed Individuals ***********************
+. 
+. 
+. ** Now creating the wage variables for self-employed individuals 
+. ** Self Employees Wage Variable is not created from the day to day wage as that is not recorded regularly. 
+> This will drop some weird observations who have day by day wage from self-employed work but no overall regu
+> lar income. Not considering them.
+. ** There are 4 individuals with negative values. This is possible in this sector so not dropping these obse
+> rvations.
+. 
+. gen self_emp_daily_wage = earning_regular_wage_2 / 30
+
+. replace self_emp_daily_wage = . if !inlist(curr_weekly_status, 11, 12, 21) 
+(225,718 real changes made, 225,718 to missing)
+
+.  
+.  
+. keep common_id person_srl_no salaried_emp_daily_wage total_wage_casual_emp casual_emp_status_day*  days_cas
+> ual_emp casual_emp_daily_wage self_emp_daily_wage 
+
+. 
+. tempfile wagedata
+
+. save `wagedata'
+file C:\Users\User\AppData\Local\Temp\ST_e60_00000e.tmp saved as .dta format
+
+. restore 
+
+. 
+. merge 1:1 common_id person_srl_no using `wagedata', force nogen // we have a perfect merge 
+
+    Result                      Number of obs
+    -----------------------------------------
+    Not matched                             0
+    Matched                           289,338  
+    -----------------------------------------
+
+. 
+. 
+. 
+. 
+. /************************************************
+> Question (vi) 
+> ***********************************************/
+. 
+. preserve
+
+.  
+. *** Generating the overall daily wage rate needs some kind of addition as there are some individuals who wo
+> rk in both casual and either self employed or salaried. Going to go through similar steps to create this me
+> asure as we converted some of the observations to missing values which inhibits addition. 
+. 
+. **# Salaried Individuals - Daily Wage Rate 
+. 
+. ge salaried_emp_daily_wage_overall = salaried_emp_daily_wage
+(248,405 missing values generated)
+
+. replace salaried_emp_daily_wage_overall = 0 if missing(salaried_emp_daily_wage)
+(248,405 real changes made)
+
+. 
+. 
+. **# Casually Employed Individuals - Daily Wage Rate 
+. 
+. ge casual_emp_daily_wage_overall = casual_emp_daily_wage 
+(263,636 missing values generated)
+
+. replace casual_emp_daily_wage_overall = 0 if missing(casual_emp_daily_wage)
+(263,636 real changes made)
+
+. 
+. 
+. **# Self Employed Individuals - Daily Wage Rate 
+. gen self_emp_daily_wage_overall = self_emp_daily_wage 
+(225,718 missing values generated)
+
+. replace self_emp_daily_wage_overall = 0 if missing(self_emp_daily_wage)
+(225,718 real changes made)
+
+.  
+. *** Overall Daily Wage Rate is a summation of these values  
+. gen overall_daily_wage_rate = salaried_emp_daily_wage_overall + casual_emp_daily_wage_overall + self_emp_da
+> ily_wage_overall
+
+. replace overall_daily_wage_rate =. if curr_weekly_status > 51
+(159,677 real changes made, 159,677 to missing)
+
+.  
+. keep common_id person_srl_no overall_daily_wage_rate
+
+. 
+. tempfile wagedata
+
+. save `wagedata'
+file C:\Users\User\AppData\Local\Temp\ST_e60_00000g.tmp saved as .dta format
+
+. restore 
+
+. 
+. merge 1:1 common_id person_srl_no using `wagedata', force nogen // we have a perfect merge 
+
+    Result                      Number of obs
+    -----------------------------------------
+    Not matched                             0
+    Matched                           289,338  
+    -----------------------------------------
+
+. 
+. 
+. *** Making the graph 
+. graph bar (mean) overall_daily_wage_rate [pweight=final_weight], ///
+>     over(social_group, label(angle(0))) ///
+>     bar(1, color(navy)) ///
+>     blabel(bar, format(%9.2f)) ///
+>     ytitle("Average Overall Daily Wage") ///
+>     title("Average Overall Daily Wage by Caste")
+
+. 
+. graph export "$figures/Daily_Wage_Rate_by_Caste.png", replace
+(file 5. Latex/Figures/Daily_Wage_Rate_by_Caste.png not found)
+file 5. Latex/Figures/Daily_Wage_Rate_by_Caste.png saved as PNG format
+
+. 
+. 
+. 
+. 
+. /************************************************
+> Question (vii) 
+> ***********************************************/
+. 
+. * Log Conversion of Wages 
+. gen log_wage = log(overall_daily_wage_rate)
+(174,924 missing values generated)
+
+. la var log_wage "Log(Wages)"
+
+. 
+. * Constructing an age square term so as to allow for non-linear age effects 
+. gen age_square = age^2
+
+. la var age_square "Age Square" 
+
+. la var age "Age"
+
+. 
+. 
+. *** Extracting the date variable 
+. 
+. * Converting the Stata date
+. gen date = daily(string(survey_date, "%8.0f"), "YMD")
+(16,542 missing values generated)
+
+. format date %td
+
+. 
+. * Extracting individual time components
+. gen year  = year(date)
+(16,542 missing values generated)
+
+. gen month = month(date)
+(16,542 missing values generated)
+
+. gen day   = day(date)
+(16,542 missing values generated)
+
+. 
+. ** Checking the month and year variables
+. tab month year
+
+           |                                     year
+     month |      2006       2012       2015       2016       2017       2018       2019 |     Total
+-----------+-----------------------------------------------------------------------------+----------
+         1 |         0         20          0          0          5     27,619          0 |    27,644 
+         2 |         0          0          0          0         37     24,507          0 |    24,544 
+         3 |         0          0          4          0         28     18,270          0 |    18,302 
+         4 |         0          0          0          0         29     25,492          3 |    25,524 
+         5 |         0          0          0          0         13     25,073          0 |    25,086 
+         6 |         0          0          0          0         66     17,469          0 |    17,535 
+         7 |         0          3          0         10     18,376         51          0 |    18,440 
+         8 |         5          0         30         15     24,481         51          0 |    24,582 
+         9 |         0          0          0          5     20,807         30          0 |    20,842 
+        10 |         0          0          0          2     24,120         27          0 |    24,149 
+        11 |         0          0          0          0     26,705          1          0 |    26,706 
+        12 |         0          0          0          0     19,442          0          0 |    19,442 
+-----------+-----------------------------------------------------------------------------+----------
+     Total |         5         23         34         32    134,109    138,590          3 |   272,796 
+
+. 
+. ** The survey clearly shows some incosistencies with observations being recorded from the year 2006, 2012, 
+> 2015, 2016 and 2019. The PLFS survey was held from July 2017 to June 2018. So dropping these other observat
+> ions 
+. drop if year < 2017 | year > 2018 
+(16,639 observations deleted)
+
+. tab year 
+
+       year |      Freq.     Percent        Cum.
+------------+-----------------------------------
+       2017 |    134,109       49.18       49.18
+       2018 |    138,590       50.82      100.00
+------------+-----------------------------------
+      Total |    272,699      100.00
+
+. 
+. ** Now dropping observations from months of the year which were not sampled 
+. drop if (month < 7 & year == 2017) | (month > 6 & year == 2018)
+(338 observations deleted)
+
+. tab month year 
+
+           |         year
+     month |      2017       2018 |     Total
+-----------+----------------------+----------
+         1 |         0     27,619 |    27,619 
+         2 |         0     24,507 |    24,507 
+         3 |         0     18,270 |    18,270 
+         4 |         0     25,492 |    25,492 
+         5 |         0     25,073 |    25,073 
+         6 |         0     17,469 |    17,469 
+         7 |    18,376          0 |    18,376 
+         8 |    24,481          0 |    24,481 
+         9 |    20,807          0 |    20,807 
+        10 |    24,120          0 |    24,120 
+        11 |    26,705          0 |    26,705 
+        12 |    19,442          0 |    19,442 
+-----------+----------------------+----------
+     Total |   133,931    138,430 |   272,361 
+
+. 
+. 
+. ** Now checking the consistency of the month_survey variable 
+. tab month month_survey
+
+           |                               month of survey
+     month |         0          1          2          3          4          5          6 |     Total
+-----------+-----------------------------------------------------------------------------+----------
+         1 |         3     27,518         66         25          0          0          0 |    27,619 
+         2 |         0        114     24,299         94          0          0          0 |    24,507 
+         3 |         2         13        112     18,124         19          0          0 |    18,270 
+         4 |         0          0          0          0     25,364        126          2 |    25,492 
+         5 |         0          3          0          0        125     24,839        106 |    25,073 
+         6 |         0          0          0          4          0        260     17,168 |    17,469 
+         7 |         0          0          0          0          0          0          0 |    18,376 
+         8 |         0          0          0          0          0          3          0 |    24,481 
+         9 |         2          0          0          0          0          0          0 |    20,807 
+        10 |         0          0          0          2          0          0          0 |    24,120 
+        11 |         7          0          0          0          0          0          0 |    26,705 
+        12 |         0          0          0          0          0          0          0 |    19,442 
+-----------+-----------------------------------------------------------------------------+----------
+     Total |        14     27,648     24,477     18,249     25,508     25,228     17,276 |   272,361 
+
+
+           |                          month of survey
+     month |         7          8          9         10         11         12 |     Total
+-----------+------------------------------------------------------------------+----------
+         1 |         2          0          0          0          0          5 |    27,619 
+         2 |         0          0          0          0          0          0 |    24,507 
+         3 |         0          0          0          0          0          0 |    18,270 
+         4 |         0          0          0          0          0          0 |    25,492 
+         5 |         0          0          0          0          0          0 |    25,073 
+         6 |        32          1          0          0          4          0 |    17,469 
+         7 |    18,279         78         14          5          0          0 |    18,376 
+         8 |       398     23,914        154          5          7          0 |    24,481 
+         9 |        34        325     20,442          2          2          0 |    20,807 
+        10 |         2         18        144     23,719        193         42 |    24,120 
+        11 |         0          3         21        238     26,272        164 |    26,705 
+        12 |         0          0          2         25        239     19,176 |    19,442 
+-----------+------------------------------------------------------------------+----------
+     Total |    18,747     24,339     20,777     23,994     26,717     19,387 |   272,361 
+
+. 
+. *** Clearly there are incosistencies in the month_survey variable. It is spread over more than 2 months whi
+> ch is problematic hence I will be using month from the date for my fixed effects. 
+. 
+. 
+. 
+. ** Restructuring the education variable because some education groups are very small and becuase in the reg
+> ression different educational levels have differential returns in wages which is captured when individual d
+> ummies are considered. 
+. gen education = .
+(272,361 missing values generated)
+
+. 
+. replace education = 0 if education_level == 1   // Not literate
+(43,259 real changes made)
+
+. replace education = 1 if inlist(education_level,2,3,4,5)   // Literate without formal schooling + Below Pri
+> mary. These groups individually are very small otherwise. 
+(11,499 real changes made)
+
+. replace education = 2 if education_level == 6   // Primary Schooling 
+(28,544 real changes made)
+
+. replace education = 3 if education_level == 7   // Middle Schooling
+(63,241 real changes made)
+
+. replace education = 4 if education_level == 8   // Secondary Schooling
+(49,217 real changes made)
+
+. replace education = 5 if education_level == 9   // Higher Secondary Schooling
+(0 real changes made)
+
+. replace education = 6 if education_level == 10  // Diploma 
+(38,269 real changes made)
+
+. replace education = 7 if education_level == 11  // Graduate
+(3,817 real changes made)
+
+. replace education = 8 if education_level == 12  // Postgraduate and Above 
+(26,467 real changes made)
+
+. 
+. 
+. * Fixed effects regression
+. eststo clear
+
+. 
+. eststo m1: reghdfe log_wage Male age age_square i.education ///
+>     [pweight = final_weight], ///
+>     absorb(district pr_nco_code month) ///
+>     vce(cluster district)
+(dropped 1 singleton observations)
+(MWFE estimator converged in 6 iterations)
+
+HDFE Linear regression                            Number of obs   =    102,345
+Absorbing 3 HDFE groups                           F(  10,     70) =     268.41
+Statistics robust to heteroskedasticity           Prob > F        =     0.0000
+                                                  R-squared       =     0.3786
+                                                  Adj R-squared   =     0.3774
+                                                  Within R-sq.    =     0.1662
+Number of clusters (district) =         71        Root MSE        =     0.5456
+
+                              (Std. err. adjusted for 71 clusters in district)
+------------------------------------------------------------------------------
+             |               Robust
+    log_wage | Coefficient  std. err.      t    P>|t|     [95% conf. interval]
+-------------+----------------------------------------------------------------
+        Male |    .516413   .0186882    27.63   0.000     .4791406    .5536855
+         age |   .0369638    .001748    21.15   0.000     .0334775      .04045
+  age_square |  -.0003415   .0000218   -15.68   0.000     -.000385   -.0002981
+             |
+   education |
+          1  |   .0236676   .0168845     1.40   0.165    -.0100075    .0573427
+          2  |   .0646959   .0100235     6.45   0.000     .0447047    .0846871
+          3  |   .1201548   .0114209    10.52   0.000     .0973765    .1429332
+          4  |   .2110379   .0117477    17.96   0.000     .1876077     .234468
+          6  |   .2837173   .0163023    17.40   0.000     .2512035    .3162311
+          7  |   .4769449   .0244186    19.53   0.000     .4282436    .5256463
+          8  |   .5284541   .0254015    20.80   0.000     .4777923    .5791159
+             |
+       _cons |   4.164786   .0402796   103.40   0.000     4.084451    4.245121
+------------------------------------------------------------------------------
+
+Absorbed degrees of freedom:
+-----------------------------------------------------+
+ Absorbed FE | Categories  - Redundant  = Num. Coefs |
+-------------+---------------------------------------|
+    district |        71          71           0    *|
+ pr_nco_code |       115           1         114     |
+       month |        12           1          11     |
+-----------------------------------------------------+
+* = FE nested within cluster; treated as redundant for DoF computation
+
+. 
+. sum log_wage if e(sample)
+
+    Variable |        Obs        Mean    Std. dev.       Min        Max
+-------------+---------------------------------------------------------
+    log_wage |    102,345    5.720818    .7151183   .6931472   10.05764
+
+. estadd scalar depmean = r(mean)
+
+added scalar:
+            e(depmean) =  5.7208181
+
+. estadd local districtfe "Y"
+
+added macro:
+         e(districtfe) : "Y"
+
+. estadd local occupationfe "Y"
+
+added macro:
+       e(occupationfe) : "Y"
+
+. estadd local monthfe "Y"
+
+added macro:
+            e(monthfe) : "Y"
+
+. estadd local education_controls "Y"
+
+added macro:
+ e(education_controls) : "Y"
+
+. 
+. esttab m1 using "$tables/Regression_Daily_Wage_Rate_Gender.tex", ///
+>     replace se label b(%9.3f) se(%9.3f) ///
+>     star(* 0.10 ** 0.05 *** 0.01) ///
+>     stats(N r2 depmean districtfe occupationfe monthfe education_controls, ///
+>         fmt(%9.0f %9.3f %9.3f) ///
+>         labels("Observations" "R-squared" "Mean dep. var." ///
+>                "District FE" "Occupation FE" "Month FE" "Education Dummies")) ///
+>     title("Daily Wage Rate based on Gender") ///
+>     mtitles("Log(Daily Wages)") ///
+>     alignment(c) compress nonotes keep(Male age age_square) ///
+>     addnotes("Standard errors in parentheses. \sym{*} \(p<0.1\), \sym{**} \(p<0.05\), \sym{***} \(p<0.01\).
+> " ///
+>              "Clustered at the district level.")
+(file 5. Latex/Tables/Regression_Daily_Wage_Rate_Gender.tex not found)
+(output written to 5. Latex/Tables/Regression_Daily_Wage_Rate_Gender.tex)
+
+.                          
+.         
+. /************************************************
+> Question (viii) 
+> ***********************************************/
+.  
+.  
+. ** Making a Post Variable 
+. ge post = (year > 2017)
+
+. la var post "Post"
+
+. 
+. 
+. preserve 
+
+. ** Keeping only individuals with a primary status code == 31 
+. keep if pr_status_code == 31 
+(232,527 observations deleted)
+
+. 
+. ** To create a treatment variable making a female dummy 
+. ** Creating a female dummy 
+. ge Female = (sex == 2)
+
+. la var Female "Female"
+
+. 
+. ** removing transgenders from this analysis 
+. replace Female =. if sex == 3 
+(6 real changes made, 6 to missing)
+
+. 
+. 
+. ** Creating our Interaction Ternm 
+. gen Female_post = Female*post 
+(6 missing values generated)
+
+. la var Female_post "Female $\times$ Post"
+
+. 
+. 
+. 
+. * DID Regression 
+. 
+. eststo clear
+
+. 
+. eststo m1: reghdfe log_wage Female post Female_post age age_square i.education ///
+>     [pweight = final_weight], ///
+>     absorb(district pr_nco_code month) ///
+>     vce(cluster district)
+(dropped 1 singleton observations)
+(MWFE estimator converged in 7 iterations)
+note: post is probably collinear with the fixed effects (all partialled-out values are close to zero; tol = 1
+> .0e-09)
+
+HDFE Linear regression                            Number of obs   =     34,964
+Absorbing 3 HDFE groups                           F(  11,     69) =     265.35
+Statistics robust to heteroskedasticity           Prob > F        =     0.0000
+                                                  R-squared       =     0.4801
+                                                  Adj R-squared   =     0.4770
+                                                  Within R-sq.    =     0.2123
+Number of clusters (district) =         70        Root MSE        =     0.5590
+
+                              (Std. err. adjusted for 70 clusters in district)
+------------------------------------------------------------------------------
+             |               Robust
+    log_wage | Coefficient  std. err.      t    P>|t|     [95% conf. interval]
+-------------+----------------------------------------------------------------
+      Female |  -.4025174   .0356688   -11.28   0.000    -.4736747   -.3313602
+        post |          0  (omitted)
+ Female_post |  -.0145949   .0280012    -0.52   0.604    -.0704557     .041266
+         age |    .030264   .0033361     9.07   0.000     .0236087    .0369194
+  age_square |  -.0001408   .0000441    -3.19   0.002    -.0002287   -.0000529
+             |
+   education |
+          1  |   .0541323   .0397226     1.36   0.177     -.025112    .1333767
+          2  |   .1241292   .0240273     5.17   0.000      .076196    .1720624
+          3  |   .2162974   .0227721     9.50   0.000     .1708683    .2617265
+          4  |   .3265842   .0218461    14.95   0.000     .2830025     .370166
+          6  |   .4427595    .024258    18.25   0.000     .3943662    .4911528
+          7  |   .6462175   .0329808    19.59   0.000     .5804225    .7120124
+          8  |   .7206596   .0261206    27.59   0.000     .6685505    .7727688
+             |
+       _cons |   4.681445     .06449    72.59   0.000     4.552791    4.810099
+------------------------------------------------------------------------------
+
+Absorbed degrees of freedom:
+-----------------------------------------------------+
+ Absorbed FE | Categories  - Redundant  = Num. Coefs |
+-------------+---------------------------------------|
+    district |        70          70           0    *|
+ pr_nco_code |       114           1         113     |
+       month |        12           1          11     |
+-----------------------------------------------------+
+* = FE nested within cluster; treated as redundant for DoF computation
+
+. 
+. sum log_wage if e(sample)
+
+    Variable |        Obs        Mean    Std. dev.       Min        Max
+-------------+---------------------------------------------------------
+    log_wage |     34,964    5.929303    .7813449   1.203973   10.05764
+
+. estadd scalar depmean = r(mean)
+
+added scalar:
+            e(depmean) =  5.9293028
+
+. estadd local districtfe "Y"
+
+added macro:
+         e(districtfe) : "Y"
+
+. estadd local occupationfe "Y"
+
+added macro:
+       e(occupationfe) : "Y"
+
+. estadd local monthfe "Y"
+
+added macro:
+            e(monthfe) : "Y"
+
+. estadd local education_controls "Y"
+
+added macro:
+ e(education_controls) : "Y"
+
+. 
+. esttab m1 using "$tables/DID_Regression_Daily_Wage_Rate_Gender.tex", ///
+>     replace se label b(%9.3f) se(%9.3f) ///
+>     star(* 0.10 ** 0.05 *** 0.01) ///
+>     stats(N r2 depmean districtfe occupationfe monthfe education_controls, ///
+>         fmt(%9.0f %9.3f %9.3f) ///
+>         labels("Observations" "R-squared" "Mean dep. var." ///
+>                "District FE" "Occupation FE" "Month FE" "Education Dummies")) ///
+>     title("Impact of the Treatment on the Gender Gap in Daily Wages") ///
+>     mtitles("Log(Daily Wages)") ///
+>     alignment(c) compress nonotes keep(Female post Female_post age age_square) ///
+>     addnotes("Standard errors in parentheses. \sym{*} \(p<0.1\), \sym{**} \(p<0.05\), \sym{***} \(p<0.01\).
+> " ///
+>              "Clustered at the district level.")
+(file 5. Latex/Tables/DID_Regression_Daily_Wage_Rate_Gender.tex not found)
+(output written to 5. Latex/Tables/DID_Regression_Daily_Wage_Rate_Gender.tex)
+
+. 
+. restore 
+
+. 
+. log close 
+      name:  <unnamed>
+       log:  D:\plfs-labour-market-analysis\2. Code Files/plfs_analysis.log
+  log type:  text
+ closed on:  12 Apr 2026, 07:49:55
+-------------------------------------------------------------------------------------------------------------
